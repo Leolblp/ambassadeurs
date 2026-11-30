@@ -1,7 +1,19 @@
 {
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "crons": [
-    { "path": "/api/nettoyage", "schedule": "0 3 * * *" },
-    { "path": "/api/whatsapp-rappels", "schedule": "0 15 * * *" }
+    {
+      "path": "/api/nettoyage",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/whatsapp-rappels",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/shotgun",
+      "schedule": "*/15 * * * *"
+    }
   ]
 }

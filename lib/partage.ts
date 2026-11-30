@@ -5,13 +5,22 @@ export function dossierDrive(description: string | null | undefined) {
   return url && id ? { url, id } : null;
 }
 
-/** Lien de billetterie perso : sur Yurplan, le code de l'ambassadeur est appliqué tout seul à l'ouverture. */
+/**
+ * Lien de billetterie perso. Yurplan : le code de l'ambassadeur est appliqué tout seul à l'ouverture.
+ * Shotgun (et lacom.club/billet, qui y renvoie) : le code part en UTM (utm_source=xoxo, utm_medium=CODE),
+ * seule donnée que l'API Shotgun rend par billet, pour créditer la vente à l'ambassadeur.
+ */
 export function lienPerso(url: string | null | undefined, code: string | null | undefined) {
   if (!url) return null;
   if (!code) return url;
   try {
     const u = new URL(url);
     if (/(^|\.)(yp\.events|yurplan\.com)$/i.test(u.hostname)) u.searchParams.set("code", code);
+    else if (/(^|\.)(shotgun\.live|lacom\.club)$/i.test(u.hostname)) {
+      u.searchParams.set("utm_source", "xoxo");
+      u.searchParams.set("utm_medium", code);
+      u.searchParams.set("utm_campaign", "ambassadeurs");
+    }
     return u.toString();
   } catch {
     return url;

@@ -59,7 +59,7 @@ async function pointsParBillet() {
 }
 
 export type Vente = {
-  source: "yurplan" | "manual";
+  source: "yurplan" | "manual" | "shotgun" | "shotgun_compteur";
   commande: string;
   code: string;
   membre: string;
@@ -68,6 +68,8 @@ export type Vente = {
   date?: string | null;
   evenement?: string | null;
   items?: string[];
+  /** Soirée déjà connue (Shotgun) : évite de passer par le nom d'événement Yurplan. */
+  eventId?: string | null;
 };
 
 /**
@@ -78,7 +80,7 @@ export async function enregistrerVente(v: Vente): Promise<"nouvelle" | "maj" | "
   const admin = createAdminClient();
   const [ppb, eventId, { data: existante }] = await Promise.all([
     pointsParBillet(),
-    soireeDe(v.evenement ?? null),
+    v.eventId !== undefined ? Promise.resolve(v.eventId) : soireeDe(v.evenement ?? null),
     admin.from("sales").select("id, ticket_count, points_awarded, status, items").eq("source", v.source).eq("external_order_id", v.commande).maybeSingle(),
   ]);
   const pointsDus = v.billets * ppb;
@@ -87,7 +89,7 @@ export async function enregistrerVente(v: Vente): Promise<"nouvelle" | "maj" | "
     const { data: vente, error } = await admin.from("sales").insert({
       source: v.source, external_order_id: v.commande, member_id: v.membre, event_id: eventId, promo_code: v.code,
       ticket_count: v.billets, amount: v.montant ?? null, ordered_at: v.date ?? new Date().toISOString(),
-      yurplan_event: v.evenement ?? null, items: v.items ?? [], points_awarded: pointsDus,
+      yurplan_event: v.source.startsWith("shotgun") ? null : v.evenement ?? null, items: v.items ?? [], points_awarded: pointsDus,
     }).select("id").single();
     if (error || !vente) throw new Error(error?.message ?? "insertion impossible");
     if (pointsDus > 0) {
@@ -99,7 +101,7 @@ export async function enregistrerVente(v: Vente): Promise<"nouvelle" | "maj" | "
 
   if (existante.status !== "valid" || existante.ticket_count === v.billets) {
     if (!existante.status || existante.status === "valid") {
-      await admin.from("sales").update({ event_id: eventId, yurplan_event: v.evenement ?? null, items: v.items?.length ? v.items : existante.items }).eq("id", existante.id);
+      await admin.from("sales").update({ event_id: eventId, yurplan_event: v.source.startsWith("shotgun") ? null : v.evenement ?? null, items: v.items?.length ? v.items : existante.items }).eq("id", existante.id);
     }
     return "inchangee";
   }
